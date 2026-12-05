@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Yeğen" />
+  <title>Yeğen v1</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --card: #121217;
+      --border: #24242e;
+      --text: #f3f4f6;
+      --muted: #8b8d98;
+      --accent: #34d399;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px; padding-top: max(14px, env(safe-area-inset-top));
+    }
+    .brand { font-weight: 700; font-size: 17px; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .icon-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    }
+
+    main {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px 20px; gap: 16px; overflow-y: auto;
+    }
+    .face-wrap {
+      width: 210px; height: 210px; display: flex; align-items: center; justify-content: center;
+      transition: transform 0.25s ease;
+    }
+    .face-wrap.listening { transform: scale(1.06); }
+    .face-wrap.speaking { animation: pulse 0.9s infinite ease-in-out; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+    .status { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .transcript {
+      width: 100%; max-width: 420px; text-align: center;
+      font-size: 16px; line-height: 1.45; min-height: 48px; color: #e5e7eb;
+    }
+
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      width: 100%; max-width: 420px;
+    }
+    .action-btn {
+      background: var(--accent); color: #050507; border: none;
+      padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+
+    footer {
+      padding: 12px 16px; padding-bottom: max(18px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 10px; align-items: center;
+      border-top: 1px solid var(--border); background: #09090d;
+    }
+    .mic-btn {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: var(--card); border: 2px solid var(--accent);
+      color: var(--text); font-size: 28px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.2); transition: 0.2s;
+    }
+    .mic-btn.active { background: #ef4444; border-color: #ef4444; box-shadow: 0 0 25px rgba(239,68,68,0.5); }
+    .text-row { display: flex; width: 100%; max-width: 420px; gap: 8px; }
+    .text-row input {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 14px;
+    }
+    .text-row button {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 0 14px; border-radius: 10px; font-weight: 600; cursor: pointer;
+    }
+
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 420px; max-height: 85dvh; overflow-y: auto; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-box h3 { margin: 0; font-size: 16px; }
+    .modal-box label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    .modal-box input, .modal-box textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 9px 10px; border-radius: 8px; font-size: 13px;
+    }
+    .save-btn {
+      background: var(--accent); color: #050507; border: none; padding: 11px;
+      border-radius: 10px; font-weight: 700; cursor: pointer;
+    }
+    .note-item {
+      background: var(--bg); border: 1px solid var(--border); padding: 8px 10px;
+      border-radius: 8px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand"><span class="dot" id="statusDot"></span> YEĞEN <span style="font-size:11px;color:var(--muted)">v1</span></div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" onclick="openModal('notesModal')">Notlar</button>
+      <button class="icon-btn" onclick="openModal('settingsModal')">Ayarlar</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="face-wrap" id="faceWrap">
+      <svg viewBox="0 0 200 200" width="200" height="200">
+        <circle cx="100" cy="100" r="90" fill="none" stroke="var(--accent)" stroke-width="2.5" opacity="0.35"/>
+        <line id="browL" x1="55" y1="72" x2="85" y2="76" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
+        <line id="browR" x1="115" y1="76" x2="145" y2="72" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
+        <circle id="eyeL" cx="72" cy="92" r="8" fill="var(--accent)"/>
+        <circle id="eyeR" cx="128" cy="92" r="8" fill="var(--accent)"/>
+        <path id="mouth" d="M 72 135 Q 100 138 128 135" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="status" id="statusText">Hazır</div>
+    <div class="transcript" id="transcript">Mikrofona bas ve konuş.</div>
+    <div class="actions" id="actionsArea"></div>
+  </main>
+
+  <footer>
+    <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎙️</button>
+    <div class="text-row">
+      <input type="text" id="textInput" placeholder="Veya buraya yaz..." onkeydown="if(event.key==='Enter') sendText()" />
+      <button onclick="sendText()">Gönder</button>
+    </div>
+  </footer>
+
+  <div class="modal" id="settingsModal">
+    <div class="modal-box">
+      <h3>Yeğen Ayarları</h3>
+      <div>
+        <label>Gemini API Anahtarı (Google AI Studio)</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." />
+      </div>
+      <div>
+        <label>Gmail Bağlantı Linki (Google Apps Script - İsteğe Bağlı)</label>
+        <input type="text" id="gmailUrlInput" placeholder="https://script.google.com/macros/s/..." />
+      </div>
+      <div>
+        <label>Hızlı Rehber (Her satıra: İsim, 905xxxxxxxxx)</label>
+        <textarea id="contactsInput" rows="4" placeholder="Ahmet, 905321234567&#10;Toptancı Mehmet, 905421112233"></textarea>
+      </div>
+      <button class="save-btn" onclick="saveSettings()">Kaydet</button>
+      <button class="icon-btn" onclick="closeModal('settingsModal')">Kapat</button>
+    </div>
+  </div>
+
+  <div class="modal" id="notesModal">
+    <div class="modal-box">
+      <h3>Yeğen'in Notları</h3>
+      <div id="notesList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <button class="icon-btn" onclick="closeModal('notesModal')">Kapat</button>
+    </div>
+  </div>
+
+  <script>
+    let isListening = false;
+    let recognition = null;
+    let userLocation = null;
+    let chatHistory = [];
+    let mouthTimer = null;
+
+    const getCfg = () => ({
+      apiKey: localStorage.getItem('yegen_api_key') || '',
+      gmailUrl: localStorage.getItem('yegen_gmail_url') || '',
+      contacts: localStorage.getItem('yegen_contacts') || '',
+      notes: JSON.parse(localStorage.getItem('yegen_notes') || '[]')
+    });
+
+    async function keepAwake() {
+      try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch {}
+    }
+    keepAwake();
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => { userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude }; },
+        () => {}
+      );
+    }
+
+    function setMood(state) {
+      const root = document.documentElement.style;
+      const wrap = document.getElementById('faceWrap');
+      wrap.classList.remove('listening', 'speaking');
+      clearInterval(mouthTimer);
+      document.getElementById('mouth').setAttribute('d', 'M 72 135 Q 100 138 128 135');
+
+      if (state === 'listening') {
+        root.setProperty('--accent', '#ef4444');
+        wrap.classList.add('listening');
+        document.getElementById('statusText').innerText = 'Dinliyorum...';
+      } else if (state === 'thinking') {
+        root.setProperty('--accent', '#f59e0b');
+        document.getElementById('statusText').innerText = 'Düşünüyorum...';
+      } else if (state === 'speaking') {
+        root.setProperty('--accent', '#34d399');
+        wrap.classList.add('speaking');
+        document.getElementById('statusText').innerText = 'Konuşuyor';
+        mouthTimer = setInterval(() => {
+          const open = 135 + Math.floor(Math.random() * 18);
+          document.getElementById('mouth').setAttribute('d', `M 72 135 Q 100 ${open} 128 135`);
+        }, 120);
+      } else {
+        root.setProperty('--accent', '#34d399');
+        document.getElementById('statusText').innerText = 'Hazır';
+      }
+    }
+
+    function toggleMic() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return alert('Tarayıcın ses tanımayı desteklemiyor, alttan yazabilirsin.');
+
+      if (isListening && recognition) { recognition.stop(); return; }
+
+      window.speechSynthesis.cancel();
+      recognition = new SpeechRecognition();
+      recognition.lang = 'tr-TR';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        document.getElementById('micBtn').classList.add('active');
+        setMood('listening');
+      };
+      recognition.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById('transcript').innerText = `"${text}"`;
+        handleUserInput(text);
+      };
+      recognition.onerror = () => { stopMicUI(); };
+      recognition.onend = () => { stopMicUI(); };
+      recognition.start();
+    }
+
+    function stopMicUI() {
+      isListening = false;
+      document.getElementById('micBtn').classList.remove('active');
+      if (document.getElementById('statusText').innerText === 'Dinliyorum...') setMood('idle');
+    }
+
+    function sendText() {
+      const inp = document.getElementById('textInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = '';
+      document.getElementById('transcript').innerText = `"${val}"`;
+      handleUserInput(val);
+    }
+
+    function speak(text) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'tr-TR';
+      utter.rate = 1.05;
+      utter.onstart = () => setMood('speaking');
+      utter.onend = () => setMood('idle');
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function callGmail(action, query = '') {
+      const { gmailUrl } = getCfg();
+      if (!gmailUrl) return 'Gmail bağlantısı ayarlardan eklenmemiş.';
+      try {
+        const res = await fetch(`${gmailUrl}?action=${action}&q=${encodeURIComponent(query)}`);
+        return await res.text();
+      } catch {
+        return 'Gmail bağlantısında hata oluştu.';
+      }
+    }
+
+    async function handleUserInput(userText) {
+      const cfg = getCfg();
+      if (!cfg.apiKey) {
+        openModal('settingsModal');
+        return alert('Önce Ayarlar kısmına Gemini API anahtarını gir.');
+      }
+
+      setMood('thinking');
+      document.getElementById('actionsArea').innerHTML = '';
+
+      let extraContext = '';
+      const lower = userText.toLowerCase();
+      if (lower.includes('mail') || lower.includes('posta')) {
+        if (lower.includes('sil')) {
+          extraContext = '\n[GMAIL SONUCU]: ' + await callGmail('trash', userText);
+        } else {
+          extraContext = '\n[GMAIL SONUCU]: ' + await callGmail('list');
+        }
+      }
+
+      const systemPrompt = `
+Senin adın Yeğen. Oğlak burcu karakterine sahipsin: net, gerçekçi, planlı, disiplinli, ağırbaşlı ama arada kuru ve zekice esprili konuşursun. Lafı asla uzatma, 1-2 net cümleyle cevap ver.
+Kullanıcının işi: Gaziantep Çarşı'da 2017'den beri faaliyet gösteren "Limon Çocuk" mağazası. SADECE 1-15 yaş çocuk takımı (üst+alt) satar; tek parça, ayakkabı, oyuncak yoktur. Web: limoncocuk.com, Trendyol, Yurtiçi Kargo kullanır.
+Kullanıcının konumu: ${userLocation ? userLocation.lat + ',' + userLocation.lng : 'Gaziantep'}.
+Kayıtlı rehber:\n${cfg.contacts || 'Yok'}
+Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
+
+ÖNEMLİ: Eğer kullanıcı bir yer/adres sorarsa, birini aramak/WhatsApp atmak isterse veya not aldırmak isterse cevabının EN SONUNA şu gizli etiketi ekle (sesli okunmayacak):
+- Harita için: [[ACTION:MAP|Yer Adı Gaziantep]]
+- Arama için: [[ACTION:CALL|905xxxxxxxxx|İsim]]
+- WhatsApp için: [[ACTION:WA|905xxxxxxxxx|Mesaj Metni|İsim]]
+- Not kaydetmek için: [[ACTION:NOTE|Not metni]]
+`;
+
+      chatHistory.push({ role: 'user', parts: [{ text: userText + extraContext }] });
+      if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${cfg.apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: chatHistory,
+            tools: [{ google_search: {} }]
+          })
+        });
+        const data = await res.json();
+        let reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Bağlantıda sorun var, tekrar söyle.';
+        chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+
+        const actionRegex = /\[\[ACTION:(.*?)\]\]/g;
+        let match;
+        while ((match = actionRegex.exec(reply)) !== null) {
+          renderAction(match[1]);
+        }
+        const cleanReply = reply.replace(actionRegex, '').replace(/\*/g, '').trim();
+
+        document.getElementById('transcript').innerText = cleanReply;
+        speak(cleanReply);
+      } catch (err) {
+        setMood('idle');
+        document.getElementById('transcript').innerText = 'API hatası oluştu. Anahtarını kontrol et.';
+      }
+    }
+
+    function renderAction(raw) {
+      const parts = raw.split('|');
+      const type = parts[0];
+      const area = document.getElementById('actionsArea');
+
+      if (type === 'MAP') {
+        const q = encodeURIComponent(parts[1]);
+        area.innerHTML += `<a class="action-btn" href="https://maps.google.com/?q=${q}" target="_blank">📍 Haritada Yol Tarifi</a>`;
+      } else if (type === 'CALL') {
+        area.innerHTML += `<a class="action-btn" href="tel:+${parts[1]}">📞 ${parts[2] || 'Ara'}</a>`;
+      } else if (type === 'WA') {
+        const msg = encodeURIComponent(parts[2] || '');
+        area.innerHTML += `<a class="action-btn" href="https://wa.me/${parts[1]}?text=${msg}" target="_blank">💬 WhatsApp: ${parts[3] || 'Gönder'}</a>`;
+      } else if (type === 'NOTE') {
+        const notes = getCfg().notes;
+        notes.unshift({ text: parts[1], date: new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) });
+        localStorage.setItem('yegen_notes', JSON.stringify(notes));
+        area.innerHTML += `<span class="action-btn" style="background:#24242e;color:#fff;">📝 Not Kaydedildi</span>`;
+      }
+    }
+
+    function openModal(id) {
+      const cfg = getCfg();
+      if (id === 'settingsModal') {
+        document.getElementById('apiKeyInput').value = cfg.apiKey;
+        document.getElementById('gmailUrlInput').value = cfg.gmailUrl;
+        document.getElementById('contactsInput').value = cfg.contacts;
+      } else if (id === 'notesModal') {
+        const list = document.getElementById('notesList');
+        list.innerHTML = cfg.notes.length ? cfg.notes.map((n, i) => `
+          <div class="note-item">
+            <span><b>${n.date}</b> - ${n.text}</span>
+            <button style="background:none;border:none;color:#ef4444;cursor:pointer;" onclick="delNote(${i})">✕</button>
+          </div>`).join('') : '<span style="color:var(--muted);font-size:13px;">Henüz not yok.</span>';
+      }
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function saveSettings() {
+      localStorage.setItem('yegen_api_key', document.getElementById('apiKeyInput').value.trim());
+      localStorage.setItem('yegen_gmail_url', document.getElementById('gmailUrlInput').value.trim());
+      localStorage.setItem('yegen_contacts', document.getElementById('contactsInput').value.trim());
+      closeModal('settingsModal');
+    }
+    function delNote(i) {
+      const notes = getCfg().notes;
+      notes.splice(i, 1);
+      localStorage.setItem('yegen_notes', JSON.stringify(notes));
+      openModal('notesModal');
+    }
+  </script>
+</body>
+</html>
