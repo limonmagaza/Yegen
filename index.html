@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Yeğen" />
-  <title>Yeğen v1</title>
+  <title>Yeğen v1.2</title>
   <style>
     :root {
       --bg: #050507;
@@ -109,7 +109,7 @@
 <body>
 
   <header>
-    <div class="brand"><span class="dot" id="statusDot"></span> YEĞEN <span style="font-size:11px;color:var(--muted)">v1.1</span></div>
+    <div class="brand"><span class="dot" id="statusDot"></span> YEĞEN <span style="font-size:11px;color:var(--muted)">v1.2</span></div>
     <div style="display:flex;gap:8px;">
       <button class="icon-btn" onclick="openModal('notesModal')">Notlar</button>
       <button class="icon-btn" onclick="openModal('settingsModal')">Ayarlar</button>
@@ -322,7 +322,7 @@ Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
       if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${cfg.apiKey}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${cfg.apiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
