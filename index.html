@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Yeğen" />
-  <title>Yeğen v1.2</title>
+  <title>Yeğen v1.3</title>
   <style>
     :root {
       --bg: #050507;
@@ -109,7 +109,7 @@
 <body>
 
   <header>
-    <div class="brand"><span class="dot" id="statusDot"></span> YEĞEN <span style="font-size:11px;color:var(--muted)">v1.2</span></div>
+    <div class="brand"><span class="dot" id="statusDot"></span> YEĞEN <span style="font-size:11px;color:var(--muted)">v1.3</span></div>
     <div style="display:flex;gap:8px;">
       <button class="icon-btn" onclick="openModal('notesModal')">Notlar</button>
       <button class="icon-btn" onclick="openModal('settingsModal')">Ayarlar</button>
@@ -175,6 +175,7 @@
     let userLocation = null;
     let chatHistory = [];
     let mouthTimer = null;
+    let activeModel = '';
 
     const getCfg = () => ({
       apiKey: (localStorage.getItem('yegen_api_key') || '').trim(),
@@ -284,6 +285,23 @@
       }
     }
 
+    async function findActiveModel(apiKey) {
+      if (activeModel) return activeModel;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+      const data = await res.json();
+      if (data.error) throw new Error(`Hata (${data.error.code}): ${data.error.message}`);
+      const valid = (data.models || []).filter(m =>
+        m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent')
+      );
+      const chosen =
+        valid.find(m => m.name.includes('flash-lite')) ||
+        valid.find(m => m.name.includes('flash')) ||
+        valid[0];
+      if (!chosen) throw new Error('Bu API anahtarında aktif model bulunamadı.');
+      activeModel = chosen.name;
+      return activeModel;
+    }
+
     async function handleUserInput(userText) {
       const cfg = getCfg();
       if (!cfg.apiKey) {
@@ -322,7 +340,8 @@ Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
       if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${cfg.apiKey}`, {
+        const modelName = await findActiveModel(cfg.apiKey);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${cfg.apiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -333,6 +352,7 @@ Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
         const data = await res.json();
 
         if (data.error) {
+          activeModel = '';
           setMood('idle');
           document.getElementById('transcript').innerText = `Hata (${data.error.code}): ${data.error.message}`;
           chatHistory.pop();
@@ -352,8 +372,9 @@ Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
         document.getElementById('transcript').innerText = cleanReply;
         speak(cleanReply);
       } catch (err) {
+        activeModel = '';
         setMood('idle');
-        document.getElementById('transcript').innerText = 'Ağ hatası: ' + err.message;
+        document.getElementById('transcript').innerText = err.message;
         chatHistory.pop();
       }
     }
@@ -397,6 +418,7 @@ Kayıtlı notlar: ${JSON.stringify(cfg.notes)}
     }
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function saveSettings() {
+      activeModel = '';
       localStorage.setItem('yegen_api_key', document.getElementById('apiKeyInput').value.trim());
       localStorage.setItem('yegen_gmail_url', document.getElementById('gmailUrlInput').value.trim());
       localStorage.setItem('yegen_contacts', document.getElementById('contactsInput').value.trim());
